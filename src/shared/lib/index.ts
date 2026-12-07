@@ -1,7 +1,7 @@
 export { cn } from './utils';
 export { getInitials } from './getInitials';
 export { describedBy } from './field';
-export { clamp, formatClock } from './format';
+export { clamp, formatTaskDuration } from './format';
 export {
   WEEKDAYS_SHORT,
   addDays,

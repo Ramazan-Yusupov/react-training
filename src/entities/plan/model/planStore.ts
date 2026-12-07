@@ -39,6 +39,7 @@ export const usePlanStore = create<PlanState>()(
       migrate: (persistedState) => normalizePlanData(persistedState, true),
       partialize: (state): UserPlanData => ({
         schemaVersion: state.schemaVersion,
+        calendarStartDate: state.calendarStartDate,
         template: state.template,
         dayOverrides: state.dayOverrides,
       }),

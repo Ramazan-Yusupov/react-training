@@ -1,17 +1,19 @@
-import type { PlanDay, PlanGroup } from './planSchema';
+import type { ComponentLayout, PlanDay, PlanGroup } from './planSchema';
 import type { EditScope, PlanSetState, PlanGetState } from './planStore.types';
-import { appendContentOrder, createId, updateAllDays, updateOneDay } from './planStore.helpers';
+import { appendContentOrder, createId, createTask, MAX_TASKS_PER_GROUP, updateAllDays, updateOneDay } from './planStore.helpers';
 
 export function createPlanGroupActions(set: PlanSetState, _get: PlanGetState) {
   return {
-    addGroup: (day: number, title: string, scope: EditScope): string => {
+    addGroup: (day: number, title: string, scope: EditScope, checklist?: boolean, taskTitles: string[] = [], layout?: ComponentLayout): string => {
       const normalizedTitle = title.trim();
-      if (!normalizedTitle) return '';
+      if (!normalizedTitle || taskTitles.length > MAX_TASKS_PER_GROUP || taskTitles.some(t => !t.trim() || t.trim().length > 100)) return '';
 
-      const group: PlanGroup = { id: createId(), title: normalizedTitle };
+      const group: PlanGroup = { id: createId(), title: normalizedTitle, checklist, layout };
+      const items = taskTitles.map(title => ({ originId: createId(), title }));
       const updater = (currentDay: PlanDay): PlanDay => ({
         ...currentDay,
         groups: [...currentDay.groups, group],
+        tasks: [...currentDay.tasks, ...items.map(item => createTask(item.originId, currentDay.day, group.id, item))],
         contentOrder: appendContentOrder(currentDay, { type: 'group', id: group.id }),
       });
 
@@ -22,14 +24,22 @@ export function createPlanGroupActions(set: PlanSetState, _get: PlanGetState) {
       return group.id;
     },
 
-    updateGroup: (day: number, groupId: string, title: string, scope: EditScope) => {
+    updateGroupLayout: (day: number, id: string, layout: ComponentLayout, header?: { title: string; checklist: boolean }) =>
+      set(state => updateOneDay(state, day, current => ({
+        ...current,
+        groups: current.groups.map(group => group.id === id ? { ...group, ...header, layout } : group),
+      }))),
+
+    updateGroup: (day: number, groupId: string, title: string, scope: EditScope, checklist?: boolean) => {
       const normalizedTitle = title.trim();
       if (!normalizedTitle) return;
 
       const updater = (currentDay: PlanDay): PlanDay => ({
         ...currentDay,
         groups: currentDay.groups.map((group) =>
-          group.id === groupId ? { ...group, title: normalizedTitle } : group,
+          group.id === groupId
+            ? { ...group, title: normalizedTitle, checklist: checklist ?? group.checklist }
+            : group,
         ),
       });
 

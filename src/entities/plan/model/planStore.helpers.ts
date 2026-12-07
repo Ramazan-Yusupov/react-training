@@ -1,4 +1,6 @@
+import { diffDays, todayISO } from '@/shared/lib/date';
 import {
+  componentTemplateSchema,
   planContentOrderItemSchema,
   planGroupSchema,
   planTaskSchema,
@@ -263,9 +265,11 @@ export function normalizePlanData(data: unknown, ensureDays = false): UserPlanDa
   }
 
   return {
+    calendarStartDate: typeof migratedData.calendarStartDate === 'string' ? migratedData.calendarStartDate : undefined,
     schemaVersion:
       typeof migratedData.schemaVersion === 'number' ? migratedData.schemaVersion : 1,
     template: {
+      components: componentTemplateSchema.array().safeParse(rawTemplate.components).data,
       id: typeof rawTemplate.id === 'string' ? rawTemplate.id : basePlan.template.id,
       title:
         typeof rawTemplate.title === 'string' && rawTemplate.title.trim()
@@ -283,6 +287,7 @@ export function normalizePlanData(data: unknown, ensureDays = false): UserPlanDa
 
 export function createInitialPlan(): UserPlanData {
   return {
+    calendarStartDate: undefined,
     schemaVersion: 1,
     template: {
       id: 'user-plan',
@@ -317,19 +322,30 @@ export function updateOneDay(
   };
 }
 
+export function recurringDayRange(state: UserPlanData) {
+  if (!state.calendarStartDate) return { first: 1, last: Infinity };
+  const today = todayISO();
+  return {
+    first: diffDays(state.calendarStartDate, today) + 1,
+    last: diffDays(state.calendarStartDate, today.slice(0, 4) + '-12-31') + 1,
+  };
+}
+
 export function updateAllDays(
   state: UserPlanData,
   updater: (day: PlanDay) => PlanDay,
 ): Partial<UserPlanData> {
+  const { first, last } = recurringDayRange(state);
+  const apply = (day: PlanDay) => day.day >= first && day.day <= last ? normalizePlanDay(updater(normalizePlanDay(day))) : day;
   return {
     template: {
       ...state.template,
-      days: state.template.days.map((day) => normalizePlanDay(updater(normalizePlanDay(day)))),
+      days: state.template.days.map(apply),
     },
     dayOverrides: Object.fromEntries(
       Object.entries(state.dayOverrides).map(([key, day]) => [
         key,
-        normalizePlanDay(updater(normalizePlanDay(day))),
+        apply(day),
       ]),
     ),
   };
@@ -350,6 +366,7 @@ export function createTask(
     originId,
     title: input.title.trim(),
     durationMin: input.durationMin ?? 5,
+    target: input.target,
     xp: input.xp ?? 5,
     required: input.required ?? true,
     groupId,

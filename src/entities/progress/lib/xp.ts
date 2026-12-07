@@ -7,6 +7,7 @@ export interface TaskLike {
   id: string;
   xp: number;
   required: boolean;
+  target?: number;
 }
 
 export interface DayLike {
@@ -16,6 +17,7 @@ export interface DayLike {
 
 export interface ProgressSnapshot {
   completed: Record<string, string>;
+  quantities?: Record<string, number>;
   microBreaks: Record<number, number>;
 }
 
@@ -25,9 +27,16 @@ export interface XpConfig {
   dayBonus: number;
 }
 
-/** XP за выполнение обычной задачи. */
+export function taskQuantity(task: TaskLike, snapshot: Pick<ProgressSnapshot, 'completed' | 'quantities'>) {
+  return Math.min(task.target ?? 0, snapshot.quantities?.[task.id] ?? (snapshot.completed[task.id] ? task.target ?? 0 : 0));
+}
+
+export function isTaskComplete(task: TaskLike, snapshot: Pick<ProgressSnapshot, 'completed' | 'quantities'>) {
+  return task.target ? taskQuantity(task, snapshot) === task.target : Boolean(snapshot.completed[task.id]);
+}
+
 export function taskXp(task: TaskLike, snapshot: ProgressSnapshot): number {
-  return snapshot.completed[task.id] ? task.xp : 0;
+  return isTaskComplete(task, snapshot) ? task.xp : 0;
 }
 
 /** XP за микро-паузы с учётом дневного лимита. */
@@ -40,12 +49,12 @@ export function microBreakXp(day: number, snapshot: ProgressSnapshot, config: Xp
 /** День выполнен, если все обязательные задачи отмечены (и они вообще есть). */
 export function isDayComplete(day: DayLike, snapshot: ProgressSnapshot): boolean {
   const required = day.tasks.filter((task) => task.required);
-  return required.length > 0 && required.every((task) => Boolean(snapshot.completed[task.id]));
+  return required.length > 0 && required.every((task) => isTaskComplete(task, snapshot));
 }
 
 export function requiredProgress(day: DayLike, snapshot: ProgressSnapshot) {
   const required = day.tasks.filter((task) => task.required);
-  const done = required.filter((task) => Boolean(snapshot.completed[task.id])).length;
+  const done = required.filter((task) => isTaskComplete(task, snapshot)).length;
 
   return { done, total: required.length };
 }

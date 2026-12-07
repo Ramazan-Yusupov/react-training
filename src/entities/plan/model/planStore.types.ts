@@ -1,4 +1,4 @@
-import type { PlanContentOrderItem, PlanWidgetType, UserPlanData, PlanTask, PlanWidget } from './planSchema';
+import type { ComponentLayout, PlanContentOrderItem, PlanWidgetType, UserPlanData, PlanTask, PlanWidget } from './planSchema';
 
 export type EditScope = 'all' | 'day';
 
@@ -8,21 +8,22 @@ export type TaskInput = {
   xp?: number;
   required?: boolean;
   scheduledTime?: string;
+  target?: number;
 };
 
 export type TaskUpdate = Partial<
-  Pick<PlanTask, 'title' | 'durationMin' | 'xp' | 'required' | 'scheduledTime'>
+  Pick<PlanTask, 'title' | 'durationMin' | 'xp' | 'required' | 'scheduledTime' | 'target'>
 >;
 
-export type WidgetUpdate = Partial<Pick<PlanWidget, 'enabled'>>;
+export type WidgetUpdate = Partial<Pick<PlanWidget, 'enabled' | 'goal'>>;
 
 export interface PlanActions {
-  addDay: () => void;
-  removeLastDay: () => void;
+  ensureCalendar: (activityStart: string, today: string) => void;
   updatePlanInfo: (title: string, description: string) => void;
 
-  addGroup: (day: number, title: string, scope: EditScope) => string;
-  updateGroup: (day: number, groupId: string, title: string, scope: EditScope) => void;
+  addGroup: (day: number, title: string, scope: EditScope, checklist?: boolean, taskTitles?: string[], layout?: ComponentLayout) => string;
+  updateGroupLayout: (day: number, id: string, layout: ComponentLayout, header?: { title: string; checklist: boolean }) => void;
+  updateGroup: (day: number, groupId: string, title: string, scope: EditScope, checklist?: boolean) => void;
   deleteGroup: (day: number, groupId: string, scope: EditScope) => void;
 
   addTask: (day: number, groupId: string | null, input: TaskInput, scope: EditScope) => string | null;
@@ -32,7 +33,7 @@ export interface PlanActions {
   moveTask: (day: number, taskId: string, targetGroupId: string | null, targetIndex: number) => void;
   moveContent: (day: number, active: PlanContentOrderItem, over: PlanContentOrderItem) => void;
 
-  addWidget: (day: number, type: PlanWidgetType, scope: EditScope) => string | null;
+  addWidget: (day: number, type: PlanWidgetType, scope: EditScope, initial?: Partial<Pick<PlanWidget, 'notes' | 'goal'>>) => string | null;
   updateWidget: (day: number, widgetId: string, updates: WidgetUpdate, scope: EditScope) => void;
   updateWidgetNotes: (day: number, widgetId: string, notes: string) => void;
   deleteWidget: (day: number, widgetId: string, scope: EditScope) => void;

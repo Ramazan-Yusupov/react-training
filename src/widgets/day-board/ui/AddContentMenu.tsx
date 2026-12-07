@@ -1,23 +1,15 @@
 import { useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { FaPlus, FaXmark } from 'react-icons/fa6';
-import type { PlanDay, PlanWidgetType } from '@/entities/plan';
+import { planWidgetTitles, type EditScope, type PlanDay, type PlanWidgetType } from '@/entities/plan';
 import { Button, IconButton, Select } from '@/shared/ui';
-import { GroupEditor } from './GroupEditor';
-import { TaskEditor } from './TaskEditor';
+import { GroupEditor, TaskEditor } from '@/features/edit-plan-items';
 
 interface AddContentMenuProps {
   day: number;
   planDay: PlanDay;
-  onAddWidget: (type: PlanWidgetType, scope: 'day' | 'all') => void;
+  onAddWidget: (type: PlanWidgetType, scope: EditScope) => void;
 }
-
-const widgets: Record<PlanWidgetType, string> = {
-  'next-task': 'Следующая задача',
-  'micro-breaks': 'Микро-паузы',
-  'xp-by-days': 'XP по дням',
-  'day-notes': 'Заметки дня',
-};
 
 export function AddContentMenu({ day, planDay, onAddWidget }: AddContentMenuProps) {
   const [open, setOpen] = useState(false);
@@ -35,7 +27,7 @@ export function AddContentMenu({ day, planDay, onAddWidget }: AddContentMenuProp
     setOpen(value);
   }
 
-  function addWidget(scope: 'day' | 'all') {
+  function addWidget(scope: EditScope) {
     onAddWidget(widget, scope);
     setOpen(false);
   }
@@ -87,22 +79,22 @@ export function AddContentMenu({ day, planDay, onAddWidget }: AddContentMenuProp
             {kind === 'Виджет' ? (
               <>
                 <div role="group" aria-label="Выбери виджет" className="grid gap-2">
-                  {(Object.keys(widgets) as PlanWidgetType[]).map((type) => (
+                  {(Object.keys(planWidgetTitles) as PlanWidgetType[]).map((type) => (
                     <Button
                       key={type}
                       variant={widget === type ? 'primary' : 'outline'}
                       aria-pressed={widget === type}
                       onClick={() => setWidget(type)}
                     >
-                      {widgets[type]}
+                      {planWidgetTitles[type]}
                     </Button>
                   ))}
                 </div>
                 <fieldset className="grid gap-2">
                   <legend className="mb-2 text-sm text-gray-300">Где добавить виджет?</legend>
-                  <Button onClick={() => addWidget('day')}>Только день {day}</Button>
+                  <Button onClick={() => addWidget('day')}>Только выбранный день</Button>
                   <Button variant="outline" onClick={() => addWidget('all')}>
-                    Во всех днях
+                    С сегодняшнего дня до конца года
                   </Button>
                 </fieldset>
               </>

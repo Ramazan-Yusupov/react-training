@@ -3,6 +3,8 @@ export type { ProgressData } from './model/store';
 
 export {
   taskXp,
+  taskQuantity,
+  isTaskComplete,
   microBreakXp,
   dayXp,
   totalXp,

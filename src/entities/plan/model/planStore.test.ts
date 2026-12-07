@@ -320,3 +320,18 @@ describe('модель пользовательского плана', () => {
     expect(Object.keys(state.dayOverrides)).toHaveLength(0);
   });
 });
+
+it('сохраняет задачи и их ID при переходе на календарь и продлевает високосный год', () => {
+  const store = usePlanStore.getState();
+  store.addTask(1, null, { title: 'Существующая задача' }, 'day');
+  const tasks = usePlanStore.getState().dayOverrides['1']!.tasks;
+  store.ensureCalendar('2023-12-31', '2023-12-31');
+  store.ensureCalendar('2023-12-31', '2024-01-01');
+  const calendar = usePlanStore.getState();
+  expect(calendar.calendarStartDate).toBe('2023-01-01');
+  expect(calendar.template.days).toHaveLength(365 + 366);
+  expect(calendar.dayOverrides['365']?.tasks).toEqual(tasks);
+  expect(calendar.template.days[0]?.tasks).toEqual([]);
+  store.ensureCalendar('2023-12-31', '2024-12-31');
+  expect(usePlanStore.getState()).toBe(calendar);
+});

@@ -54,7 +54,7 @@ export function Navigation() {
         aria-label="Основная навигация"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-neutral-950/95 backdrop-blur md:hidden"
       >
-        <ul className="grid grid-cols-3">
+        <ul className="grid grid-cols-4">
           {ITEMS.map((item) => (
             <li key={item.to}>
               <NavLink

@@ -55,7 +55,8 @@ export function Calendar({
           key={cell.value}
           type="button"
           disabled={cell.disabled}
-          aria-label={`День ${cell.value}`}
+          aria-label={cell.hint ?? `День ${cell.value}`}
+          aria-current={today === cell.value ? 'date' : undefined}
           aria-pressed={selected === cell.value}
           title={cell.hint}
           onClick={() => onSelect?.(cell.value)}

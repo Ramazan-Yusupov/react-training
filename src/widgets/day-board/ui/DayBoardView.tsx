@@ -8,34 +8,27 @@ import type { EditScope, PlanDay, PlanWidgetType } from '@/entities/plan';
 import { Card } from '@/shared/ui';
 
 import { AddContentMenu } from './AddContentMenu';
-import { DayHeader } from './DayHeader';
 import { DayProgress } from './DayProgress';
 import { DragPreview } from './DragPreview';
 import { DragPreviewContent } from './DragPreviewContent';
 import { GroupContentItem } from './GroupContentItem';
 import { PlanWidgetItem } from './PlanWidgetItem';
-import { SortableContentItem, getContentSortableId } from './SortableContentItem';
+import { SortableContentItem } from './SortableContentItem';
 import { StandaloneTaskItem } from './StandaloneTaskItem';
 
-import { getDayContentOrder } from '../model/getDayContentOrder';
+import { getContentSortableId, getDayContentOrder } from '../model/getDayContentOrder';
 import { getGroupTasks } from '../model/getGroupTasks';
 import { useDayBoardDnd } from '../model/useDayBoardDnd';
 
 interface DayBoardViewProps {
   day: number;
   planDay: PlanDay;
-  startDate: string;
-  totalDays: number;
-  onDayChange: (day: number) => void;
   onAddWidget: (type: PlanWidgetType, scope: EditScope) => string | null;
 }
 
 export function DayBoardView({
   day,
   planDay,
-  startDate,
-  totalDays,
-  onDayChange,
   onAddWidget,
 }: DayBoardViewProps) {
   const contentOrder = getDayContentOrder(planDay);
@@ -59,7 +52,6 @@ export function DayBoardView({
       className="h-auto min-h-0 overflow-visible xl:h-full xl:overflow-hidden"
       classNameChild="min-h-0 flex-none overflow-visible xl:flex-1 xl:overflow-hidden"
     >
-      <DayHeader day={planDay} startDate={startDate} totalDays={totalDays} onChange={onDayChange} />
 
       <DayProgress day={planDay} />
 

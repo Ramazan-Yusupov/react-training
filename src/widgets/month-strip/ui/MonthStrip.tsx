@@ -1,13 +1,16 @@
 import { usePlanStore } from '@/entities/plan';
+import { isDayComplete, requiredProgress, useProgressStore } from '@/entities/progress';
 import {
-  getCurrentDay,
-  isDayComplete,
-  requiredProgress,
-  useProgressStore,
-} from '@/entities/progress';
-import { WEEKDAYS_SHORT, getIsoWeekday, todayISO } from '@/shared/lib';
+  WEEKDAYS_SHORT,
+  addDays,
+  diffDays,
+  getIsoWeekday,
+  parseISODate,
+  toISODate,
+} from '@/shared/lib';
 import { Calendar, type CalendarCell, Card } from '@/shared/ui';
-import { useEffect, useMemo, useState } from 'react';
+import { useToday } from '@/shared/lib/useToday';
+import { useMemo, useState } from 'react';
 import { FaChevronLeft, FaChevronRight } from 'react-icons/fa';
 
 interface MonthStripProps {
@@ -15,158 +18,107 @@ interface MonthStripProps {
   onSelect: (day: number) => void;
 }
 
-const DAYS_PER_PERIOD = 30;
+const monthKey = (iso: string) => iso.slice(0, 7);
 
-function addDaysToISODate(dateString: string, days: number): string {
-  const [year, month, day] = dateString.split('-').map(Number);
+function shiftMonth(key: string, offset: number) {
+  const [year = 1970, month = 1] = key.split('-').map(Number);
+  return toISODate(new Date(year, month - 1 + offset, 1)).slice(0, 7);
+}
 
-  if (
-    year === undefined ||
-    month === undefined ||
-    day === undefined ||
-    !Number.isFinite(year) ||
-    !Number.isFinite(month) ||
-    !Number.isFinite(day)
-  ) {
-    return dateString;
-  }
+function monthBounds(key: string) {
+  const [year = 1970, month = 1] = key.split('-').map(Number);
+  return {
+    first: toISODate(new Date(year, month - 1, 1)),
+    last: toISODate(new Date(year, month, 0)),
+  };
+}
 
-  const date = new Date(Date.UTC(year, month - 1, day));
-  date.setUTCDate(date.getUTCDate() + days);
-
-  return [
-    date.getUTCFullYear(),
-    String(date.getUTCMonth() + 1).padStart(2, '0'),
-    String(date.getUTCDate()).padStart(2, '0'),
-  ].join('-');
+function monthTitle(key: string) {
+  const value = new Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric' }).format(
+    parseISODate(monthBounds(key).first),
+  );
+  return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
 export function MonthStrip({ selected, onSelect }: MonthStripProps) {
   const template = usePlanStore((state) => state.template);
   const dayOverrides = usePlanStore((state) => state.dayOverrides);
-
-  const startDate = useProgressStore((state) => state.startDate);
+  const calendarStartDate = usePlanStore((state) => state.calendarStartDate);
+  const activityStartDate = useProgressStore((state) => state.startDate);
   const completed = useProgressStore((state) => state.completed);
+  const quantities = useProgressStore((state) => state.quantities);
   const microBreaks = useProgressStore((state) => state.microBreaks);
+  const origin = calendarStartDate ?? activityStartDate;
+  const selectedMonth = monthKey(addDays(origin, selected - 1));
+  const [view, setView] = useState({ selectedMonth, month: selectedMonth });
+  const visibleMonth = view.selectedMonth === selectedMonth ? view.month : selectedMonth;
+  if (view.selectedMonth !== selectedMonth) setView({ selectedMonth, month: selectedMonth });
 
-  const totalDays = template.days.length;
-  const periodsCount = Math.ceil(totalDays / DAYS_PER_PERIOD);
-
-  const [periodIndex, setPeriodIndex] = useState(() =>
-    Math.floor((selected - 1) / DAYS_PER_PERIOD),
-  );
-
-  useEffect(() => {
-    setPeriodIndex(Math.floor((selected - 1) / DAYS_PER_PERIOD));
-  }, [selected]);
-
-  useEffect(() => {
-    setPeriodIndex((current) => Math.min(current, Math.max(0, periodsCount - 1)));
-  }, [periodsCount]);
-
-  const current = getCurrentDay(startDate, todayISO(), totalDays);
+  const lastPlanDate = addDays(origin, Math.max(0, template.days.length - 1));
+  const firstMonth = monthKey(origin);
+  const lastMonth = monthKey(lastPlanDate);
+  const bounds = monthBounds(visibleMonth);
+  const visibleStart = bounds.first < origin ? origin : bounds.first;
+  const visibleEnd = bounds.last > lastPlanDate ? lastPlanDate : bounds.last;
+  const firstDay = diffDays(origin, visibleStart) + 1;
+  const lastDay = diffDays(origin, visibleEnd) + 1;
+  const today = useToday();
+  const todayDay = diffDays(origin, today) + 1;
 
   const cells = useMemo<CalendarCell[]>(() => {
-    const snapshot = { completed, microBreaks };
-    const days = template.days.map((item) => dayOverrides[String(item.day)] ?? item);
-
-    return days.map((day) => {
-      const { done } = requiredProgress(day, snapshot);
+    const snapshot = { completed, quantities, microBreaks };
+    const result: CalendarCell[] = [];
+    for (let dayNumber = firstDay; dayNumber <= lastDay; dayNumber += 1) {
+      const planDay =
+        dayOverrides[String(dayNumber)] ??
+        template.days.find((item) => item.day === dayNumber);
+      if (!planDay) continue;
+      const date = addDays(origin, dayNumber - 1);
+      const { done, total } = requiredProgress(planDay, snapshot);
       let status: CalendarCell['status'] = 'future';
+      if (isDayComplete(planDay, snapshot)) status = 'done';
+      else if (done > 0) status = 'partial';
+      else if (total > 0 && date >= activityStartDate && date < today) status = 'missed';
 
-      if (isDayComplete(day, snapshot)) {
-        status = 'done';
-      } else if (done > 0) {
-        status = 'partial';
-      } else if (!current.isBeforeStart && day.day < current.day) {
-        status = 'missed';
-      }
-
-      return { value: day.day, status, hint: `День ${day.day}` };
-    });
-  }, [template.days, dayOverrides, completed, microBreaks, current.day, current.isBeforeStart]);
-
-  const periodStart = periodIndex * DAYS_PER_PERIOD + 1;
-  const periodEnd = Math.min(periodStart + DAYS_PER_PERIOD - 1, totalDays);
-
-  const visibleCells = useMemo(
-    () => cells.filter((cell) => cell.value >= periodStart && cell.value <= periodEnd),
-    [cells, periodStart, periodEnd],
-  );
-
-  const periodStartDate = useMemo(
-    () => addDaysToISODate(startDate, periodStart - 1),
-    [startDate, periodStart],
-  );
-
-  const handlePreviousPeriod = () => {
-    setPeriodIndex((currentIndex) => Math.max(0, currentIndex - 1));
-  };
-
-  const handleNextPeriod = () => {
-    setPeriodIndex((currentIndex) => Math.min(periodsCount - 1, currentIndex + 1));
-  };
+      result.push({
+        value: dayNumber,
+        label: Number(date.slice(8, 10)),
+        status,
+        hint: new Intl.DateTimeFormat('ru-RU', { dateStyle: 'long' }).format(parseISODate(date)),
+      });
+    }
+    return result;
+  }, [activityStartDate, completed, dayOverrides, firstDay, lastDay, microBreaks, origin, quantities, template.days, today]);
 
   return (
     <Card
       title="Активность"
+      className="gap-2 p-1"
+      classNameChild="gap-2 p-1"
       headerRight={
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handlePreviousPeriod}
-            disabled={periodIndex === 0}
-            aria-label="Предыдущие 30 дней"
-            className="flex-center rounded-md p-1.5 text-gray-400 transition-colors hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
-          >
+          <button type="button" onClick={() => setView({ selectedMonth, month: shiftMonth(visibleMonth, -1) })}
+            disabled={visibleMonth <= firstMonth} aria-label="Предыдущий месяц"
+            className="flex-center rounded-md p-1.5 text-gray-400 transition-colors hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-30">
             <FaChevronLeft size={12} />
           </button>
-
-          <span className="whitespace-nowrap text-xs font-medium text-gray-300">
-            Дни {periodStart}–{periodEnd}
-          </span>
-
-          <button
-            type="button"
-            onClick={handleNextPeriod}
-            disabled={periodIndex >= periodsCount - 1}
-            aria-label="Следующие 30 дней"
-            className="flex-center rounded-md p-1.5 text-gray-400 transition-colors hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
-          >
+          <span className="min-w-32 whitespace-nowrap text-center text-xs font-medium text-gray-300">{monthTitle(visibleMonth)}</span>
+          <button type="button" onClick={() => setView({ selectedMonth, month: shiftMonth(visibleMonth, 1) })}
+            disabled={visibleMonth >= lastMonth} aria-label="Следующий месяц"
+            className="flex-center rounded-md p-1.5 text-gray-400 transition-colors hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-30">
             <FaChevronRight size={12} />
           </button>
         </div>
       }
     >
-      <Calendar
-        cells={visibleCells}
-        selected={selected}
-        today={current.isBeforeStart ? undefined : current.day}
-        onSelect={onSelect}
-        leading={getIsoWeekday(periodStartDate) - 1}
-        weekdays={WEEKDAYS_SHORT}
-      />
-
-      <div className="flex flex-wrap gap-x-3 gap-y-2 text-xs text-gray-400">
-        <span className="flex items-center gap-1">
-          <span className="size-2 rounded-full bg-green-500" />
-          Выполнен
-        </span>
-
-        <span className="flex items-center gap-1">
-          <span className="size-2 rounded-full bg-yellow-400" />
-          Частично
-        </span>
-
-        <span className="flex items-center gap-1">
-          <span className="size-2 rounded-full bg-red-400" />
-          Пропущен
-        </span>
-
-        <span className="flex items-center gap-1">
-          <span className="size-2 rounded-full bg-gray-500" />
-          Будущий
-        </span>
+      <Calendar cells={cells} selected={selected}
+        today={todayDay >= 1 && todayDay <= template.days.length ? todayDay : undefined}
+        onSelect={onSelect} leading={getIsoWeekday(visibleStart) - 1} weekdays={WEEKDAYS_SHORT} />
+      <div className="flex flex-wrap gap-x-2.5 gap-y-1 text-[10px] text-gray-400">
+        <span className="flex items-center gap-1"><span className="size-1.5 rounded-full bg-green-500" />Выполнен</span>
+        <span className="flex items-center gap-1"><span className="size-1.5 rounded-full bg-yellow-400" />Частично</span>
+        <span className="flex items-center gap-1"><span className="size-1.5 rounded-full bg-red-400" />Пропущен</span>
+        <span className="flex items-center gap-1"><span className="size-1.5 rounded-full bg-gray-500" />Без активности</span>
       </div>
     </Card>
   );

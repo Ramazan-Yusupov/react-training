@@ -6,17 +6,18 @@ import { useMemo } from 'react';
 
 export function DayProgress({ day }: { day: PlanDay }) {
   const completed = useProgressStore((state) => state.completed);
+  const quantities = useProgressStore((state) => state.quantities);
   const microBreaks = useProgressStore((state) => state.microBreaks);
 
   const stats = useMemo(() => {
-    const snapshot = { completed, microBreaks };
+    const snapshot = { completed, quantities, microBreaks };
 
     return {
       progress: requiredProgress(day, snapshot),
       xp: dayXp(day, snapshot, xpConfig),
       isComplete: isDayComplete(day, snapshot),
     };
-  }, [completed, microBreaks, day]);
+  }, [completed, quantities, microBreaks, day]);
 
   return (
     <div className="flex flex-col gap-2">

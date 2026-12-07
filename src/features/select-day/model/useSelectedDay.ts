@@ -1,6 +1,7 @@
+import { useToday } from '@/shared/lib/useToday';
 import { usePlanStore } from '@/entities/plan';
 import { getCurrentDay, useProgressStore } from '@/entities/progress';
-import { clamp, todayISO } from '@/shared/lib';
+import { clamp } from '@/shared/lib';
 import { useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
@@ -8,10 +9,12 @@ import { useSearchParams } from 'react-router-dom';
 export function useSelectedDay() {
   const [params, setParams] = useSearchParams();
 
+  const today = useToday();
+  const origin = usePlanStore(s => s.calendarStartDate);
   const startDate = useProgressStore((state) => state.startDate);
   const totalDays = usePlanStore((state) => state.template.days.length);
 
-  const current = getCurrentDay(startDate, todayISO(), totalDays);
+  const current = getCurrentDay(origin ?? startDate, today, totalDays);
 
   const fromUrl = Number(params.get('day'));
 

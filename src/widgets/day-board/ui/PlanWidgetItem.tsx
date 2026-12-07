@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { PlanWidget } from '@/entities/plan';
-import { usePlanStore } from '@/entities/plan';
+import { planWidgetTitles, usePlanStore } from '@/entities/plan';
 
 import { MicroBreaks } from '@/widgets/micro-breaks';
 import { XpWeekChart } from '@/widgets/xp-week-chart';
@@ -11,6 +11,7 @@ import { MicroBreaksEditor } from '@/features/manage-micro-breaks';
 import { Button, Card, IconButton, Modal, Typography } from '@/shared/ui';
 import { FaPen, FaTrash } from 'react-icons/fa6';
 import { NextTaskWidget } from './NextTaskWidget';
+import { DayGoalWidget } from './DayGoalWidget';
 
 interface PlanWidgetItemProps {
   day: number;
@@ -21,35 +22,52 @@ export function PlanWidgetItem({ day, widget }: PlanWidgetItemProps) {
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [isMicroBreakEditorOpen, setIsMicroBreakEditorOpen] = useState(false);
   const [isNotesEditorOpen, setIsNotesEditorOpen] = useState(false);
-  const [notesDraft, setNotesDraft] = useState(widget.notes);
+  const [draft, setDraft] = useState<{ base: string; text: string } | null>(null);
+  const notesDraft = draft?.base === widget.notes ? draft.text : widget.notes;
+  const pendingSave = useRef<(() => void) | null>(null);
+  const timer = useRef<number | undefined>(undefined);
 
   const deleteWidget = usePlanStore((state) => state.deleteWidget);
   const updateWidgetNotes = usePlanStore((state) => state.updateWidgetNotes);
 
-  const title =
-    widget.type === 'micro-breaks'
-      ? 'Микро-паузы'
-      : widget.type === 'xp-by-days'
-        ? 'XP по дням'
-        : widget.type === 'next-task' ? 'Следующая задача' : 'Заметки дня';
+  const title = planWidgetTitles[widget.type];
+
+  const flushNotes = useCallback(() => {
+    window.clearTimeout(timer.current);
+    const save = pendingSave.current;
+    pendingSave.current = null;
+    save?.();
+  }, []);
 
   useEffect(() => {
-    setNotesDraft(widget.notes);
-  }, [day, widget.id, widget.notes]);
-
-  useEffect(() => {
-    if (widget.type !== 'day-notes' || notesDraft === widget.notes) {
-      return;
-    }
-
-    const timeoutId = window.setTimeout(() => {
-      updateWidgetNotes(day, widget.id, notesDraft);
-    }, 500);
-
+    if (widget.type !== 'day-notes') return;
+    window.addEventListener('pagehide', flushNotes);
     return () => {
-      window.clearTimeout(timeoutId);
+      window.removeEventListener('pagehide', flushNotes);
+      flushNotes();
     };
-  }, [day, widget.id, widget.type, widget.notes, notesDraft, updateWidgetNotes]);
+  }, [day, widget.id, widget.type, flushNotes]);
+
+  function changeNotes(text: string) {
+    setDraft({ base: widget.notes, text });
+    window.clearTimeout(timer.current);
+    pendingSave.current = () => {
+      const state = usePlanStore.getState();
+      const currentDay =
+        state.dayOverrides[String(day)] ?? state.template.days.find((item) => item.day === day);
+      const current = currentDay?.widgets.find((item) => item.id === widget.id);
+      if (current?.notes === widget.notes && text !== widget.notes) {
+        updateWidgetNotes(day, widget.id, text);
+      }
+      setDraft(null);
+    };
+    timer.current = window.setTimeout(flushNotes, 500);
+  }
+
+  function closeNotes() {
+    flushNotes();
+    setIsNotesEditorOpen(false);
+  }
 
   const handleDelete = (scope: 'day' | 'all') => {
     deleteWidget(day, widget.id, scope);
@@ -58,12 +76,9 @@ export function PlanWidgetItem({ day, widget }: PlanWidgetItemProps) {
 
   const openDelete = () => setIsDeleteOpen(true);
 
-  const handleClearNotes = () => {
-    setNotesDraft('');
-  };
-
   return (
     <div className="flex min-w-0 flex-col gap-2">
+      {widget.type === 'day-goal' && <DayGoalWidget day={day} widget={widget} onDeleteClick={openDelete} />}
       {widget.type === 'next-task' && <NextTaskWidget day={day} onDeleteClick={openDelete} />}
       {widget.type === 'micro-breaks' && <MicroBreaks onEditClick={() => setIsMicroBreakEditorOpen(true)} day={day} onDeleteClick={openDelete} />}
 
@@ -124,7 +139,7 @@ export function PlanWidgetItem({ day, widget }: PlanWidgetItemProps) {
           </Button>
 
           <Button fullWidth variant="dangerOutline" onClick={() => handleDelete('all')}>
-            Удалить из всех дней
+            Удалить с сегодняшнего дня до конца года
           </Button>
 
           <Button variant="ghost" fullWidth onClick={() => setIsDeleteOpen(false)}>
@@ -144,7 +159,7 @@ export function PlanWidgetItem({ day, widget }: PlanWidgetItemProps) {
 
       <Modal
         open={isNotesEditorOpen}
-        onClose={() => setIsNotesEditorOpen(false)}
+        onClose={closeNotes}
         title="Заметки дня"
         size="lg"
       >
@@ -154,7 +169,7 @@ export function PlanWidgetItem({ day, widget }: PlanWidgetItemProps) {
 
             <textarea
               value={notesDraft}
-              onChange={(event) => setNotesDraft(event.target.value)}
+              onChange={(event) => changeNotes(event.target.value)}
               placeholder="Запиши важные мысли, планы или итоги дня..."
               rows={8}
               className="w-full resize-y rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 outline-none transition focus:border-blue-500"
@@ -166,11 +181,11 @@ export function PlanWidgetItem({ day, widget }: PlanWidgetItemProps) {
           </Typography>
 
           <div className="flex flex-col gap-2">
-            <Button fullWidth variant="dangerOutline" onClick={handleClearNotes} disabled={!notesDraft}>
+            <Button fullWidth variant="dangerOutline" onClick={() => changeNotes('')} disabled={!notesDraft}>
               Очистить заметки
             </Button>
 
-            <Button fullWidth variant="primary" onClick={() => setIsNotesEditorOpen(false)}>
+            <Button fullWidth variant="primary" onClick={closeNotes}>
               Готово
             </Button>
           </div>

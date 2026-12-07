@@ -8,6 +8,7 @@ import {
   createTask,
   getDay,
   updateAllDays,
+  recurringDayRange,
   updateOneDay,
 } from './planStore.helpers';
 
@@ -35,7 +36,9 @@ export function createPlanTaskActions(set: PlanSetState, get: PlanGetState) {
           return null;
         }
       } else if (groupId !== null) {
-        const hasLimit = state.template.days.some((templateDay) => {
+        const { first, last } = recurringDayRange(state);
+      const hasLimit = state.template.days.some((templateDay) => {
+        if (templateDay.day < first || templateDay.day > last) return false;
           const currentDay = getDay(state, templateDay.day);
           return (
             currentDay?.groups.some((group) => group.id === groupId) &&
@@ -100,7 +103,9 @@ export function createPlanTaskActions(set: PlanSetState, get: PlanGetState) {
       const selectedGroup = selectedDay?.groups.find((group) => group.id === groupId);
       if (!selectedGroup) return null;
 
+      const { first, last } = recurringDayRange(state);
       const hasLimit = state.template.days.some((templateDay) => {
+        if (templateDay.day < first || templateDay.day > last) return false;
         const currentDay = getDay(state, templateDay.day);
         return (
           currentDay &&
@@ -144,10 +149,11 @@ export function createPlanTaskActions(set: PlanSetState, get: PlanGetState) {
         );
 
         if (!existingTask) {
+          if (selectedTask.groupId && !currentDay.groups.some(group => group.id === selectedTask.groupId)) return currentDay;
           const newTask = {
             ...selectedTask,
             ...updates,
-            id: `${originId}-day-${currentDay.day}`,
+            id: state.calendarStartDate ? `${originId}-date-${state.calendarStartDate}-${currentDay.day}` : `${originId}-day-${currentDay.day}`,
             originId,
           };
 

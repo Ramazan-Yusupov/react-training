@@ -1,5 +1,9 @@
 import type { PlanContentOrderItem, PlanDay } from '@/entities/plan';
 
+export function getContentSortableId(item: PlanContentOrderItem) {
+  return `${item.type}:${item.id}`;
+}
+
 export function getDayContentOrder(planDay: PlanDay | undefined): PlanContentOrderItem[] {
   if (!planDay) return [];
 

@@ -13,6 +13,7 @@ import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 
 import { usePlanStore } from '@/entities/plan';
 import type { PlanContentOrderItem, PlanDay } from '@/entities/plan';
+import { getContentSortableId } from './getDayContentOrder';
 
 interface UseDayBoardDndProps {
   day: number;
@@ -51,7 +52,7 @@ export function useDayBoardDnd({ day, planDay, contentOrder }: UseDayBoardDndPro
     if (!planDay) return;
 
     const item = contentOrder.find(
-      (current) => `${current.type}:${current.id}` === String(active.id),
+      (current) => getContentSortableId(current) === String(active.id),
     );
 
     if (!item) return;
@@ -74,9 +75,9 @@ export function useDayBoardDnd({ day, planDay, contentOrder }: UseDayBoardDndPro
       return;
     }
 
-    const activeItem = contentOrder.find((item) => `${item.type}:${item.id}` === String(active.id));
+    const activeItem = contentOrder.find((item) => getContentSortableId(item) === String(active.id));
 
-    const overItem = contentOrder.find((item) => `${item.type}:${item.id}` === String(over.id));
+    const overItem = contentOrder.find((item) => getContentSortableId(item) === String(over.id));
 
     if (activeItem && overItem) {
       moveContent(day, activeItem, overItem);

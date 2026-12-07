@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { usePlanStore } from '@/entities/plan';
-import type { PlanTask } from '@/entities/plan';
+import type { EditScope, PlanTask } from '@/entities/plan';
 
 import { Button, Checkbox, IconButton, Input, Modal } from '@/shared/ui';
 
@@ -43,6 +43,7 @@ export function TaskEditor({
   const [durationMin, setDurationMin] = useState(String(task?.durationMin ?? 5));
   const [scheduledTime, setScheduledTime] = useState(task?.scheduledTime ?? '');
   const [xp, setXp] = useState(String(task?.xp ?? 5));
+  const [target, setTarget] = useState<string | null>(task?.target?.toString() ?? null);
   const [required, setRequired] = useState(task?.required ?? true);
   const [error, setError] = useState('');
 
@@ -58,6 +59,7 @@ export function TaskEditor({
     setDurationMin(String(task?.durationMin ?? 5));
     setScheduledTime(task?.scheduledTime ?? '');
     setXp(String(task?.xp ?? 5));
+    setTarget(task?.target?.toString() ?? null);
     setRequired(task?.required ?? true);
     setError('');
     onOpenChange?.(false);
@@ -83,7 +85,12 @@ export function TaskEditor({
       return null;
     }
 
+    if (target !== null && (!Number.isSafeInteger(Number(target)) || Number(target) < 1)) {
+      setError('Цель должна быть целым числом от 1.');
+      return null;
+    }
     return {
+      target: target ? Number(target) : undefined,
       title: normalizedTitle,
       durationMin: duration,
       scheduledTime: scheduledTime || undefined,
@@ -92,7 +99,7 @@ export function TaskEditor({
     };
   };
 
-  const handleAdd = (scope: 'day' | 'all') => {
+  const handleAdd = (scope: EditScope) => {
     const values = validate();
 
     if (!values) return;
@@ -117,7 +124,7 @@ export function TaskEditor({
     close();
   };
 
-  const handleUpdate = (scope: 'day' | 'all') => {
+  const handleUpdate = (scope: EditScope) => {
     if (!task) return;
 
     const values = validate();
@@ -128,7 +135,7 @@ export function TaskEditor({
     close();
   };
 
-  const handleDelete = (scope: 'day' | 'all') => {
+  const handleDelete = (scope: EditScope) => {
     if (!task) return;
 
     deleteTask(day, task.id, scope);
@@ -186,6 +193,13 @@ export function TaskEditor({
       />
 
       <Checkbox
+        checked={target !== null}
+        onChange={event => { setTarget(event.target.checked ? '10' : null); setError(''); }}
+        label="Количественная цель"
+      />
+      {target !== null && <Input label="Целевое количество" type="number" min={1} step={1}
+        value={target} onChange={event => { setTarget(event.target.value); setError(''); }} />}
+      <Checkbox
         checked={required}
         onChange={(event) => setRequired(event.target.checked)}
         label="Обязательная задача"
@@ -231,7 +245,7 @@ export function TaskEditor({
               disabled={!title.trim()}
               onClick={() => handleAdd('day')}
             >
-              Только день {day}
+              Только выбранный день
             </Button>
 
             <Button
@@ -240,7 +254,7 @@ export function TaskEditor({
               disabled={!title.trim()}
               onClick={() => handleAdd('all')}
             >
-              Во всех днях
+              С сегодняшнего дня до конца года
             </Button>
 
             <Button variant="ghost" fullWidth onClick={close}>
@@ -265,6 +279,7 @@ export function TaskEditor({
             setDurationMin(String(task.durationMin));
             setScheduledTime(task.scheduledTime ?? '');
             setXp(String(task.xp));
+            setTarget(task.target?.toString() ?? null);
             setRequired(task.required);
             setError('');
             setMode('edit');
@@ -292,7 +307,7 @@ export function TaskEditor({
             disabled={!title.trim()}
             onClick={() => handleUpdate('day')}
           >
-            Только день {day}
+            Только выбранный день
           </Button>
 
           <Button
@@ -301,7 +316,7 @@ export function TaskEditor({
             disabled={!title.trim()}
             onClick={() => handleUpdate('all')}
           >
-            Во всех днях
+            С сегодняшнего дня до конца года
           </Button>
 
           <Button variant="ghost" fullWidth onClick={close}>
@@ -317,11 +332,11 @@ export function TaskEditor({
 
         <div className="flex flex-col gap-2">
           <Button variant="danger" fullWidth onClick={() => handleDelete('day')}>
-            Только день {day}
+            Только выбранный день
           </Button>
 
           <Button variant="dangerOutline" fullWidth onClick={() => handleDelete('all')}>
-            Во всех днях
+            С сегодняшнего дня до конца года
           </Button>
 
           <Button variant="ghost" fullWidth onClick={close}>

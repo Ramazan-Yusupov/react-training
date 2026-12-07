@@ -5,12 +5,15 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 export interface ProgressData {
   startDate: string;
+  microBreaksOrigin?: string;
   completed: Record<string, string>;
+  quantities?: Record<string, number>;
   microBreaks: Record<number, number>;
 }
 
 interface ProgressActions {
   toggleTask: (taskId: string) => boolean;
+  setQuantity: (taskId: string, value: number, target: number) => void;
   setMicroBreaks: (day: number, count: number) => void;
   clearMicroBreaks: (day: number) => void;
   replaceAll: (data: ProgressData) => void;
@@ -21,7 +24,9 @@ export type ProgressState = ProgressData & ProgressActions;
 
 export const createInitialProgress = (): ProgressData => ({
   startDate: todayISO(),
+  microBreaksOrigin: undefined,
   completed: {},
+  quantities: {},
   microBreaks: {},
 });
 
@@ -48,6 +53,16 @@ export const useProgressStore = create<ProgressState>()(
         return !isDone;
       },
 
+      setQuantity: (taskId, value, target) => {
+        if (!Number.isSafeInteger(value) || !Number.isSafeInteger(target) || target < 1) return;
+        const count = Math.max(0, Math.min(target, value));
+        set(state => {
+          const completed = { ...state.completed };
+          if (count === target) completed[taskId] ??= new Date().toISOString();
+          else delete completed[taskId];
+          return { completed, quantities: { ...state.quantities, [taskId]: count } };
+        });
+      },
       setMicroBreaks: (day, count) =>
         set((state) => ({
           microBreaks: {
@@ -63,7 +78,7 @@ export const useProgressStore = create<ProgressState>()(
           return { microBreaks };
         }),
 
-      replaceAll: (data) => set({ ...data }),
+      replaceAll: (data) => set({ microBreaksOrigin: undefined, ...data, quantities: data.quantities ?? {} }),
 
       reset: () => set({ ...createInitialProgress() }),
     }),
@@ -74,7 +89,9 @@ export const useProgressStore = create<ProgressState>()(
       storage: createJSONStorage(() => localStorage),
       partialize: (state): ProgressData => ({
         startDate: state.startDate,
+        microBreaksOrigin: state.microBreaksOrigin,
         completed: state.completed,
+        quantities: state.quantities,
         microBreaks: state.microBreaks,
       }),
     },

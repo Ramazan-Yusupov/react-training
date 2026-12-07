@@ -99,7 +99,7 @@ export function SettingsPage() {
         <section className="flex min-w-0 flex-col gap-4">
           <Card title="Резервная копия">
             <Typography align="start" tone="muted" className="text-sm">
-              Сохрани план с задачами и заметками, прогресс, награды, настройки таймера и
+              Сохрани план с задачами и заметками, прогресс, награды и
               микро-паузы в JSON-файл.
             </Typography>
 

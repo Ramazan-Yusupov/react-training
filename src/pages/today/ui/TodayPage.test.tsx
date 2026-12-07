@@ -6,6 +6,7 @@ import { useMicroBreakStore } from '@/entities/micro-breaks';
 import { DEFAULT_SETTINGS, useSettingsStore } from '@/entities/settings';
 import { todayISO } from '@/shared/lib';
 import { Toaster } from '@/shared/ui';
+import { restore, snapshot, validateBackup } from '@/features/backup';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -37,10 +38,44 @@ afterEach(() => {
 });
 
 describe('страница «Сегодня»', () => {
+  it('восстанавливает частичный результат и начисляет награду только при достижении цели', () => {
+    usePlanStore.getState().addTask(1, null, { title: 'Прочитать страницы', target: 10, xp: 25 }, 'day');
+    renderDay1();
+    const increment = () => screen.getByRole<HTMLButtonElement>('button', {
+      name: 'Увеличить результат: Прочитать страницы',
+    });
+    for (let i = 0; i < 4; i++) fireEvent.click(increment());
+    const backup = JSON.parse(JSON.stringify(snapshot()));
+    expect(validateBackup(backup)).toBe(true);
+    act(() => {
+      useProgressStore.getState().reset();
+      restore(backup);
+    });
+    expect(screen.getByText('4 из 10')).toBeTruthy();
+    expect(screen.getByText('За день: 0 XP')).toBeTruthy();
+    for (let i = 4; i < 10; i++) fireEvent.click(increment());
+    expect(increment().disabled).toBe(true);
+    expect(screen.getByText('За день: 25 XP')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Уменьшить результат: Прочитать страницы' }));
+    expect(screen.getByText('За день: 0 XP')).toBeTruthy();
+    fireEvent.click(increment());
+    expect(screen.getByText('За день: 25 XP')).toBeTruthy();
+  });
+
+  it('сохраняет последние символы заметки при немедленном уходе со страницы', () => {
+    usePlanStore.getState().addWidget(1, 'day-notes', 'day');
+    const page = renderDay1();
+    fireEvent.click(screen.getByRole('button', { name: 'Редактировать заметки дня' }));
+    fireEvent.change(screen.getByLabelText('Текст заметки'), { target: { value: 'Последние слова' } });
+    page.unmount();
+    renderDay1();
+    expect(screen.getByText('Последние слова', { selector: 'p' })).toBeTruthy();
+  });
+
   it('показывает первый день и стартовую задачу', () => {
     renderDay1();
 
-    expect(screen.getByText('День 1 из 30')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Следующий месяц' })).toBeTruthy();
     expect(screen.getByText('Создать план')).toBeTruthy();
     expect(screen.queryByText(/Отжимания/)).toBeNull();
     expect(screen.queryByText(/Турник/)).toBeNull();
@@ -68,6 +103,27 @@ describe('страница «Сегодня»', () => {
     expect(screen.getByText('За день: 15 XP')).toBeTruthy();
   });
 
+  it('пересчитывает XP при изменении награды, повторной отметке и удалении задачи', () => {
+    renderDay1();
+    const toggle = () => fireEvent.click(screen.getByRole('checkbox', { name: /Создать план/ }));
+    const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    const expectXp = (xp: number) => expect(screen.getByText(`За день: ${xp} XP`)).toBeTruthy();
+
+    toggle();
+    expectXp(15);
+    click('Редактировать задачу Создать план');
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Награда (XP)' }), { target: { value: '999' } });
+    click('Только выбранный день');
+    expectXp(1009);
+    toggle();
+    expectXp(0);
+    toggle();
+    expectXp(1009);
+    click('Удалить задачу Создать план');
+    click('Только выбранный день');
+    expectXp(0);
+  });
+
   it('виджет микро-пауз добавляется и засчитывает выполнение', () => {
     renderDay1();
 
@@ -75,7 +131,7 @@ describe('страница «Сегодня»', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Виджет' }));
     fireEvent.click(screen.getByRole('button', { name: 'Микро-паузы' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Только день 1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Только выбранный день' }));
 
     fireEvent.click(screen.getByText('Бросить кубик'));
 
@@ -95,67 +151,4 @@ describe('страница «Сегодня»', () => {
     expect(screen.getByText('+2 XP')).toBeTruthy();
   });
 
-  it('запускает ближайшую задачу и отмечает её только после подтверждения', () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 10, 22, 8, 55));
-    useProgressStore.setState({ startDate: todayISO() });
-    const plan = usePlanStore.getState();
-    plan.addTask(1, null, { title: 'Поздняя', scheduledTime: '10:00' }, 'day');
-    plan.addTask(
-      1,
-      null,
-      { title: 'Ближайшая', scheduledTime: '09:00', durationMin: 1, xp: 87 },
-      'day',
-    );
-    plan.addWidget(1, 'next-task', 'day');
-    renderDay1();
-    fireEvent.click(screen.getByRole('button', { name: 'Начать фокус' }));
-    expect(screen.getByText('01:00')).toBeTruthy();
-    act(() => vi.advanceTimersByTime(60000));
-    expect(Object.keys(useProgressStore.getState().completed)).toHaveLength(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Отметить выполненной' }));
-    expect(screen.getByText('За день: 87 XP')).toBeTruthy();
-    expect(Object.keys(useProgressStore.getState().completed)).toHaveLength(1);
-  });
-
-  it('берёт название из задачи, а после сброса позволяет переименовать ручной фокус', () => {
-    useSettingsStore.getState().setFocusTimerLabel('Проект');
-    usePlanStore.getState().addWidget(1, 'next-task', 'day');
-    renderDay1();
-    const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
-    const nameInput = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Название режима работы' });
-
-    click('Начать фокус');
-    expect(screen.queryByText('Проект')).toBeNull();
-    click('Настройки');
-    expect(nameInput().value).toBe('Создать план');
-    expect(nameInput().disabled).toBe(true);
-    click('Сохранить');
-    click('Сброс');
-    expect(screen.getByText('Проект')).toBeTruthy();
-    click('Старт');
-    click('Настройки');
-    expect(nameInput().disabled).toBe(false);
-    fireEvent.change(nameInput(), { target: { value: 'Учёба' } });
-    click('Сохранить');
-    expect(screen.getByText('Учёба')).toBeTruthy();
-  });
-
-  it('таймер 50/10 работает по часам', () => {
-    vi.useFakeTimers();
-
-    renderDay1();
-
-    expect(screen.getByText('50:00')).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Старт' }));
-
-    act(() => {
-      vi.advanceTimersByTime(3000);
-    });
-
-    expect(screen.getByText('49:57')).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Пауза' }));
-  });
 });

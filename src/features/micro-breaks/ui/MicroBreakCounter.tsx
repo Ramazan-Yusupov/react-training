@@ -4,13 +4,14 @@ import { Badge, IconButton, Progress, toast } from '@/shared/ui';
 import { FaMinus, FaPen, FaPlus, FaTrash } from 'react-icons/fa6';
 
 interface MicroBreakCounterProps {
+  title?: string;
   day: number;
-  onDeleteClick: () => void;
-  onEditClick: () => void;
+  onDeleteClick?: () => void;
+  onEditClick?: () => void;
 }
 
 /** Самостоятельный счётчик микро-пауз за день. */
-export function MicroBreakCounter({ day, onEditClick, onDeleteClick }: MicroBreakCounterProps) {
+export function MicroBreakCounter({ day, title = 'Микро-паузы', onEditClick, onDeleteClick }: MicroBreakCounterProps) {
   const count = useProgressStore((state) => state.microBreaks[day] ?? 0);
   const setMicroBreaks = useProgressStore((state) => state.setMicroBreaks);
 
@@ -31,20 +32,20 @@ export function MicroBreakCounter({ day, onEditClick, onDeleteClick }: MicroBrea
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-col">
-          <span className="truncate text-white">Микро-паузы</span>
+          <span className="truncate text-white">{title}</span>
           <span className="text-xs text-gray-400">Каждые 50 минут, по 2 минуты</span>
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
           <Badge size="sm" color={earned > 0 ? 'green' : 'gray'} text={`+${earned} XP`} />
-          <IconButton
+          {onEditClick && <IconButton
             size="sm"
             variant="ghost"
             ariaLabel="Редактировать виджет микро-пауз"
             icon={<FaPen />}
             onClick={onEditClick}
-          />
-          <IconButton size="sm" variant="dangerGhost" ariaLabel="Удалить виджет микро-пауз" icon={<FaTrash />} onClick={onDeleteClick} />
+          />}
+          {onDeleteClick && <IconButton size="sm" variant="dangerGhost" ariaLabel="Удалить виджет микро-пауз" icon={<FaTrash />} onClick={onDeleteClick} />}
         </div>
       </div>
 

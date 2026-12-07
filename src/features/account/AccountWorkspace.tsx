@@ -23,6 +23,11 @@ function SignedInWorkspace({ id, children }: { id: string; children: ReactNode }
   const choose = useRef<(local: boolean) => void>(() => {});
   const key = 'planer-pending-v1:' + id;
 
+  function retryLoad() {
+    setState('loading');
+    setRetry((attempt) => attempt + 1);
+  }
+
   useEffect(() => {
     const client = supabase!;
     const guest = snapshot();
@@ -37,7 +42,6 @@ function SignedInWorkspace({ id, children }: { id: string; children: ReactNode }
       store.persist.setOptions({ storage: memoryOnly });
       return () => store.persist.setOptions({ storage });
     });
-    setState('loading');
     const table = () => client.from('account_plans');
     function persistQueue() {
       if (queue.length) sessionStorage.setItem(key, JSON.stringify(queue));
@@ -177,7 +181,7 @@ function SignedInWorkspace({ id, children }: { id: string; children: ReactNode }
       {state === 'error' && (
         <>
           <p role="alert">Ошибка синхронизации: {message}</p>
-          <Button onClick={() => setRetry((n) => n + 1)}>Повторить</Button>
+          <Button onClick={retryLoad}>Повторить</Button>
         </>
       )}
       {state === 'conflict' && (
@@ -189,7 +193,7 @@ function SignedInWorkspace({ id, children }: { id: string; children: ReactNode }
           <Button
             onClick={() => {
               sessionStorage.removeItem(key);
-              setRetry((n) => n + 1);
+              retryLoad();
             }}
           >
             Принять облачную версию

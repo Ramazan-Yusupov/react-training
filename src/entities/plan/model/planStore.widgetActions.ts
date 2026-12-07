@@ -11,7 +11,7 @@ import {
 
 export function createPlanWidgetActions(set: PlanSetState, get: PlanGetState) {
   return {
-    addWidget: (day: number, type: PlanWidgetType, scope: EditScope): string | null => {
+    addWidget: (day: number, type: PlanWidgetType, scope: EditScope, initial?: Partial<Pick<PlanWidget, 'notes' | 'goal'>>): string | null => {
       const selectedDay = getDay(get(), day);
       if (!selectedDay) return null;
 
@@ -21,6 +21,7 @@ export function createPlanWidgetActions(set: PlanSetState, get: PlanGetState) {
           type,
           enabled: true,
           notes: '',
+          ...initial,
         };
 
         set((state) =>
@@ -45,6 +46,7 @@ export function createPlanWidgetActions(set: PlanSetState, get: PlanGetState) {
             type,
             enabled: true,
             notes: '',
+            ...initial,
           };
 
           return {

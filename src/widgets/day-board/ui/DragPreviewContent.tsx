@@ -6,8 +6,9 @@ import { XpWeekChart } from '@/widgets/xp-week-chart';
 import { Card, Typography } from '@/shared/ui';
 
 import { StandaloneTaskItem } from './StandaloneTaskItem';
-import { TaskItem } from './TaskItem';
+import { GroupContentItem } from './GroupContentItem';
 import { NextTaskWidget } from './NextTaskWidget';
+import { DayGoalWidget } from './DayGoalWidget';
 import { getGroupTasks } from '../model/getGroupTasks';
 
 interface DragPreviewContentProps {
@@ -25,13 +26,7 @@ export function DragPreviewContent({ item, day, planDay }: DragPreviewContentPro
     const tasks = getGroupTasks(planDay.tasks, group.id);
 
     return (
-      <section className="flex h-full min-w-0 flex-col gap-3 overflow-hidden rounded-2xl border-2 border-slate-800 bg-slate-950 p-3 pl-10">
-        <Typography className="min-w-0 truncate" as="h6" align="start" tone="accent" text={group.title} />
-
-        {tasks.map((task) => (
-          <TaskItem key={task.id} task={task} day={day} />
-        ))}
-      </section>
+      <div inert><GroupContentItem day={day} group={group} tasks={tasks} /></div>
     );
   }
 
@@ -50,6 +45,7 @@ export function DragPreviewContent({ item, day, planDay }: DragPreviewContentPro
   const widget = planDay.widgets.find((current) => current.id === item.id);
 
   if (!widget) return null;
+  if (widget.type === 'day-goal') return <DayGoalWidget day={day} widget={widget} />;
   if (widget.type === 'next-task') return <NextTaskWidget day={day} />;
 
   if (widget.type === 'micro-breaks') {

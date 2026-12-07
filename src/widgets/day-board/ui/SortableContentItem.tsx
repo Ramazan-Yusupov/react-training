@@ -4,16 +4,13 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 
 import type { PlanContentOrderItem } from '@/entities/plan';
+import { getContentSortableId } from '../model/getDayContentOrder';
 
 import { FaGripVertical } from 'react-icons/fa6';
 
 interface SortableContentItemProps {
   item: PlanContentOrderItem;
   children: ReactNode;
-}
-
-export function getContentSortableId(item: PlanContentOrderItem) {
-  return `${item.type}:${item.id}`;
 }
 
 export function SortableContentItem({ item, children }: SortableContentItemProps) {
